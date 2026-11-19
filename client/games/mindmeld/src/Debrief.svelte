@@ -43,7 +43,7 @@
       return "✓ 申告で一致";
     }
     if (entry.claim?.accepted === false) {
-      return "× 申告を退けた";
+      return "× 申告が退けられた";
     }
     return "× ちがう";
   }

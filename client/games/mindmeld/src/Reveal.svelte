@@ -106,7 +106,7 @@
     {#if !revealed}
       <div class="countdown" data-testid="countdown" aria-live="assertive">
         {#key count}<span class="num beb-pop">{count}</span>{/key}
-        <p class="call">Three, two, one! — 1 に合わせて自分の語を声に出す</p>
+        <p class="call">Three, two, one! — one に合わせて自分の語を声に出す</p>
       </div>
     {:else}
       <p class="guide" data-testid="stage-guide">
@@ -204,7 +204,7 @@
     <KeyExpressions expressions={publicState.keyExpressions} {myLevel} />
 
     <button class="beb-btn yellow" data-testid="ready" disabled={isReady} onclick={() => sendAction(ACTIONS.ready)}>
-      <span>{isReady ? "次を待っています" : "次へ"}</span>
+      <span>{isReady ? "ほかの人を待っています" : "次へ"}</span>
     </button>
     <p class="waiting" data-testid="ready-count">じゅんび {publicState.readyPlayerIds.length} / {connectedIds.length}</p>
   </div>

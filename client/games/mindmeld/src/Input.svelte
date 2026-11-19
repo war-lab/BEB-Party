@@ -113,8 +113,9 @@
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    // 1語の入力であり、Enterでの送信を許す。変換確定のEnterは送らない
-    if (event.key === "Enter" && !event.isComposing) {
+    // 1語の入力であり、Enterでの送信を許す。変換確定のEnterは送らない。
+    // Safari（WebKit）は確定のEnterで isComposing を false にすることがあるが、keyCode は 229 になるため併せて見る
+    if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       submit();
     }

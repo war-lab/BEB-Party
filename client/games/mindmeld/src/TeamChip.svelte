@@ -19,10 +19,11 @@
 </script>
 
 <span class="team" data-testid="team-chip" data-team-id={team.id}>
-  <span class="label" aria-label={`チーム${team.label}`}>{team.label}</span>
+  <!-- 汎用の span の aria-label は読み上げに使われないため、隠した文字で「チーム」を補う -->
+  <span class="label"><span class="sr-only">チーム</span>{team.label}</span>
   {#each team.memberIds as memberId (memberId)}
     <span class="member" class:resting={restingIds.includes(memberId)}>
-      <span class="face" style={`background:${faceColor(memberId)}`} role="img" aria-label={nameOf(memberId)}>
+      <span class="face" style={`background:${faceColor(memberId)}`} role="img" aria-label={restingIds.includes(memberId) ? `${nameOf(memberId)}（この回は休み）` : nameOf(memberId)}>
         <span aria-hidden="true">{playerIconOf(memberId)}</span>
       </span>
       {#if withNames}<span class="name">{nameOf(memberId)}</span>{/if}
@@ -31,6 +32,14 @@
 </span>
 
 <style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .team {
     display: inline-flex;
     flex-wrap: wrap;

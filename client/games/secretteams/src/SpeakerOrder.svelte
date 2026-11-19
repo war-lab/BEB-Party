@@ -54,6 +54,9 @@
         <span class="mark">いま説明している人</span>
       {:else if state === "skipped"}
         <span class="mark skipped">不在のため飛ばした</span>
+      {:else if state === "done"}
+        <!-- 薄く描くだけだと、説明を終えたことが色の濃さでしか分からない -->
+        <span class="mark done-mark">説明済み</span>
       {/if}
     </li>
   {/each}

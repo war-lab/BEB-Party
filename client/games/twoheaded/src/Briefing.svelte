@@ -59,7 +59,7 @@
         <li>当てたペアと説明役のペアに1点ずつ入ります。</li>
         <li>1手番で次のお題へ送れるのは正解と送りを合わせて{MAX_CARDS_PER_TURN}回までです。</li>
         {#if hasTrio}
-          <li>3人のペアは、3人で順番に1語ずつ話します。</li>
+          <li>3人組は、3人で順番に1語ずつ話します。</li>
         {/if}
       </ul>
     </section>
@@ -77,7 +77,7 @@
       <h2>言えない語</h2>
       <ul>
         <li>お題の名前、その中の語（<em>vending machine</em> の <em>vending</em> / <em>machine</em>、<em>toothbrush</em> の <em>tooth</em> / <em>brush</em>）</li>
-        <li>画面に出る別名（<em>refrigerator</em> の <em>fridge</em>）と、これらの複数形・過去形・ing形</li>
+        <li>画面に出る別名（<em>refrigerator</em> の <em>fridge</em>）と、これらの複数形・過去形・ing形・「〜する人」の形</li>
         <li>日本語名を口に出すこと</li>
       </ul>
       <p class="note">言ってしまったら、そのお題は「送る」で捨てます。終えたお題の答えは全員の画面に出ます。</p>
