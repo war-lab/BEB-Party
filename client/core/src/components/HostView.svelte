@@ -32,9 +32,14 @@
       labels = {};
       return;
     }
-    loader().then((mod) => {
-      labels = mod.default;
-    });
+    // 読み込めなければステージidをそのまま出す（stageName の既定）。失敗を捨てない
+    loader()
+      .then((mod) => {
+        labels = mod.default;
+      })
+      .catch(() => {
+        labels = {};
+      });
   });
 
   // タイマーはサーバ権威。受信したdeadlineを描くだけで、時間切れの判定はしない（基本設計/02）

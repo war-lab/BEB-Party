@@ -47,9 +47,14 @@
       guide = null;
       return;
     }
-    loader().then((module) => {
-      guide = module.default;
-    });
+    // 読み込めなければ遊び方は空のまま（共通の進め方は出る）。失敗を捨てない
+    loader()
+      .then((module) => {
+        guide = module.default;
+      })
+      .catch(() => {
+        guide = null;
+      });
   });
 
   const selectedTitle = $derived(catalog.find((game) => game.id === selectedGameId)?.title ?? "");

@@ -3,6 +3,7 @@
   import { serverState } from "./stores/server-state.svelte";
   import { ui } from "./stores/ui.svelte";
   import { connect, disconnect, enterBackstage, spectate, storedIdentity } from "./connection";
+  import { scheduleScreenReload } from "./screen-reload";
   import BackstageView from "./components/BackstageView.svelte";
   import ConnectionBanner from "./components/ConnectionBanner.svelte";
   import Home from "./components/Home.svelte";
@@ -97,20 +98,39 @@
     }
   });
 
+  // ゲーム画面の読み込みに失敗したか。失敗したら再読み込みを促す（UnknownStage）
+  let gameScreenFailed = $state(false);
+  // 表示中（または読み込み中）の画面のgameId。stateを受けるたびに読み直さないよう、変わったときだけ読む。
+  // 描画に使わないため $state にしない
+  let screenGameId: string | null = null;
+
   $effect(() => {
     const room = serverState.room;
-    if (!room?.gameId || (room.lifecycle !== "playing" && room.lifecycle !== "finished")) {
-      gameScreen = null;
+    const gameId =
+      room?.gameId && (room.lifecycle === "playing" || room.lifecycle === "finished") ? room.gameId : null;
+    if (gameId === screenGameId) {
       return;
     }
-    const loader = gameScreens[room.gameId];
-    if (!loader) {
-      gameScreen = null;
+    screenGameId = gameId;
+    gameScreen = null;
+    gameScreenFailed = false;
+    const loader = gameId ? gameScreens[gameId] : undefined;
+    if (!gameId || !loader) {
       return;
     }
-    loader().then((mod) => {
-      gameScreen = mod.default;
-    });
+    // 失敗を捨てると「しばらくお待ちください」のまま戻らない。動的importは失敗を覚えて再試行が効かないため、
+    // 自動でページを読み直す。続けて失敗したら自動では読み直さず、ボタンを出す（screen-reload.ts）
+    loader()
+      .then((mod) => {
+        if (screenGameId === gameId) {
+          gameScreen = mod.default;
+        }
+      })
+      .catch(() => {
+        if (screenGameId === gameId && !scheduleScreenReload()) {
+          gameScreenFailed = true;
+        }
+      });
   });
 
   const room = $derived(serverState.room);
@@ -130,7 +150,7 @@
   {@const Screen = gameScreen}
   <Screen {room} onLeave={leaveRoom} />
 {:else}
-  <UnknownStage />
+  <UnknownStage failed={gameScreenFailed} />
 {/if}
 
 <!-- ホスト画面と裏画面はフッターの操作を出さない。書体の表記は画面内に静的に置く（基本設計/02） -->
