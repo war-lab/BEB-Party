@@ -558,13 +558,12 @@
     color: var(--ink);
     white-space: nowrap;
   }
+  /* 人数バッジの色（通常は青、遊べないときは濃い赤）と重ならない明るい色に、濃い文字を載せる */
   .game-tag[data-tag="solo"] {
-    background: var(--blue);
-    color: #fff;
+    background: var(--sky);
   }
   .game-tag[data-tag="team"] {
-    background: var(--red-deep);
-    color: #fff;
+    background: var(--red);
   }
   .game-tag[data-tag="coop"] {
     background: var(--yellow);
