@@ -101,7 +101,7 @@ SECRET RULE ENGLISHは難度・所要時間・発話量・検証とランクの�
 | 配信 | Cloudflare Workers（静的アセット） |
 | リアルタイム同期 | Cloudflare Durable Objects（部屋 = 1インスタンス、WebSocket Hibernation API） |
 | データストア | なし（部屋の状態はDO内で揮発。DBを持たない） |
-| コンテンツ | リポジトリ内の静的JSON + CI検証（DETECTIVESは前方推論、DON'T SAY ITは9項目、ENGLISH RANKINGは全順列の総当たりを含む14項目、WHO WROTE THIS?は10項目、BLIND ROOMは13項目） |
+| コンテンツ | リポジトリ内の静的JSON + CI検証（DETECTIVESは前方推論、DON'T SAY ITは17項目、ENGLISH RANKINGは全順列の総当たりを含む15項目、WHO WROTE THIS?は10項目、BLIND ROOMは13項目、ESCAPE CALLは10項目、SECRET RULE ENGLISHは12項目、MIND MELDは7項目、TWO-HEADED SPEAKERは8項目、SECRET TEAMSは10項目） |
 | CI/CD | GitHub Actions → `wrangler deploy` |
 
 コードは「ゲームを知らない共通コア（`core/`）」と「ゲーム1本ごとのモジュール（`games/<id>/`）」の2層に分かれる。

@@ -552,7 +552,7 @@ interface AnswerRecord {
 11. `stage` を `briefing`、`deadlineSeconds` を90として返す
 
 抽選は共通コアが注入した `seed` からのみ行う。
-`Math.random()` と時刻を使わない（[05](./05_ゲームモジュール.md)の呼び出し規約）。
+`Math.random()` と時刻を使わない（[01](./01_サーバ.md)の「ゲームモジュールの呼び出し規約」）。
 乱数は共通コアのシード付き乱数（`createRandom`、`shuffle`、`shared/core/src/rng.ts`）を使う。
 
 手順4と手順9は同じ乱数の系列から続けて引くが、`speakerOrder` はチームの並びを参照せずに参加者全体を並べ直す。

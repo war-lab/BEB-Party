@@ -20,6 +20,10 @@ TWO-HEADED SPEAKERは4ステージ（`briefing` / `handoff` / `explaining` / `de
 gameIdは `twoheaded` とする。
 
 共通コアへの追加要求はない。
+
+収録後に、ペアの指定（[ADR-0035](../adr/0035-ペアの指定は裏画面で行い参加者に伏せる.md)）のための3つを共通コアに加えた（`acceptsPinnedPairs`、`start` の `pinnedPairs`、`formBalancedTeams` の `together`）。
+どのゲームにも使える一般の部品であり、本ゲーム固有の要求ではない。
+
 チーム編成は共通コアの `formBalancedTeams` を使う（[ADR-0032](../adr/0032-チーム編成は自己申告レベルで揃えて開始時に抽選する.md)）。
 提出は自由英文を含まず、ボタン操作だけである。
 
@@ -430,8 +434,9 @@ payloadは `{ cardId: string; teamId: string }` とする。
 1. `scores` の説明役のペアと `teamId` のペアに各+1
 2. `solvedThisTurn` を1増やす
 3. 現在のお題を `usedCards` へ `solved` として加え、`lastCard` に載せる
-4. `cardsExplained` を1増やし、次のお題を引いて `speakingOrder` を更新し、説明役のペアへ送る
-5. 消費上限に達したか山札が尽きたら、その手番を終える
+4. `cardsExplained` を1増やす
+5. 消費上限に達していれば、次のお題を引かずにその手番を終える（先に引くと上限に達するたびに1枚余分に使い、検証4の下限40枚が成り立たない）
+6. 次のお題を引いて `speakingOrder` を更新し、説明役のペアへ送る。山札が尽きていればその手番を終える
 
 説明役のペアの2人がほぼ同時に申告した場合、後から届いた申告は `cardId` が古くなるため `stale_card` で拒否される。
 同じお題に二重に加点されない。
@@ -692,7 +697,7 @@ interface TwoHeadedSetSummary extends ContentSummary {
 
 直接読まない理由は2つある。
 
-* 検証の基準が違う。DON'T SAY ITのセットは禁止語の検証（検証1〜3、9〜17）を通すために編集されており、禁止語の編集が本ゲームの差分として現れる。逆に本ゲームの都合でカードを足すと、DON'T SAY ITの検証が落ちる
+* 検証の基準が違う。DON'T SAY ITのセットは禁止語の検証（検証1〜3、9、10、12〜17）を通すために編集されており、禁止語の編集が本ゲームの差分として現れる。逆に本ゲームの都合でカードを足すと、DON'T SAY ITの検証が落ちる
 * 向くお題が違う。1語ずつの説明では、人物名の多いFamous FiguresとGreat Figuresは難所が多い見込みである（未検証）。身の回りのもの（`everyday-things.json`）と場所（`places.json`）を起点にする
 
 初版のセットは、DON'T SAY ITの `everyday-things.json` から `id`、`answer`、`ja`、`aliases` を写して作る。
