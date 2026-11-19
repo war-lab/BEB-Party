@@ -53,12 +53,31 @@
   function openSheet(): void {
     sheetCardId = explainerSecret?.card.cardId ?? null;
     sheetOpen = true;
+    cardAdvanced = false;
   }
 
   function closeSheet(): void {
     sheetOpen = false;
     sheetCardId = null;
   }
+
+  // シートを開いている間に相方がお題を進めたら、シートを閉じて知らせる。
+  // 開いたままだと、選んだ申告がサーバの stale_card で弾かれ、画面に何も出ないまま捨てられる
+  let cardAdvanced = $state(false);
+  $effect(() => {
+    const current = explainerSecret?.card.cardId ?? null;
+    if (sheetOpen && sheetCardId !== null && current !== sheetCardId) {
+      closeSheet();
+      cardAdvanced = true;
+    }
+  });
+  $effect(() => {
+    if (!cardAdvanced) {
+      return;
+    }
+    const timer = setTimeout(() => (cardAdvanced = false), 3000);
+    return () => clearTimeout(timer);
+  });
 
   function claim(teamId: string): void {
     if (sheetCardId === null) {
@@ -121,6 +140,10 @@
         <LastCard card={publicState.lastCard} teams={publicState.teams} />
       </div>
 
+      {#if cardAdvanced}
+        <p class="advanced" role="status" data-testid="card-advanced">お題が進んだため、申告の画面を閉じました。</p>
+      {/if}
+
       {#if sheetOpen}
         <div class="sheet" data-testid="claim-sheet">
           <p class="sheet-title">だれが当てた？</p>
@@ -159,6 +182,8 @@
 
 <style>
   .explaining {
+    /* 重ね合わせの範囲を作る。作らないと z-index:-1 の帯が親の背景の裏へ回って見えない（2026-11-19のレビュー） */
+    isolation: isolate;
     position: relative;
     min-height: 100vh;
     background: linear-gradient(180deg, #101838, var(--ground));
@@ -206,7 +231,8 @@
   .answer-ja {
     font-size: 1rem;
     font-weight: 700;
-    opacity: 0.75;
+    /* 帯の上でも読めるよう、薄くしすぎない */
+    opacity: 0.9;
     margin: 0 0 0.6rem;
   }
   .actions {
@@ -247,6 +273,14 @@
     font-size: 0.74rem;
     color: var(--mist);
   }
+  .advanced {
+    margin: 0.5rem 0 0;
+    padding: 0.4rem 0.7rem;
+    border: 2px solid var(--yellow);
+    border-radius: var(--radius-tile);
+    background: var(--yellow-veil);
+    font-size: 0.85rem;
+  }
   .sheet {
     position: fixed;
     left: 0;
@@ -254,7 +288,9 @@
     bottom: 0;
     z-index: 20;
     background: var(--ground-2);
-    border-top: 4px solid var(--yellow);
+    /* 片側だけの色の帯は使わない（ビジュアルデザイン.md）。輪郭は全周に回す */
+    border: var(--outline-width) solid var(--outline-neutral);
+    border-bottom: 0;
     border-radius: var(--radius-card) var(--radius-card) 0 0;
     padding: 0.9rem 0.9rem calc(0.9rem + var(--footer-clearance));
     box-shadow: var(--shadow-hard);
