@@ -1,7 +1,7 @@
 // ENGLISH RANKINGのGameModule実装（基本設計/10_ENGLISHRANKINGゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 import {
   createRandom,
   shuffle,
@@ -54,7 +54,7 @@ export interface RankingGameSecret {
    * ラウンドごとの playerId -> 目標カード。
    *
    * 全ラウンド分を start で決める。handleAction と onDeadline にはシードが渡らないため、
-   * ラウンドが進むたびに抽選する形は取れない（基本設計/05の呼び出し規約）。
+   * ラウンドが進むたびに抽選する形は取れない（基本設計/01のゲームモジュールの呼び出し規約）。
    */
   goalsByRound: Record<string, GoalCard>[];
 }

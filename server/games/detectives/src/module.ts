@@ -103,7 +103,7 @@ function resolveCase(caseId: string): Case {
  * 「おまかせ」が選ばれていれば、注入されたシードで事件を抽選する。
  *
  * 抽選をクライアントではなくここで行うのは、開始するまで誰も事件を知らない状態を作るためと、
- * 同じシードから同じ回を再現できるようにするためである（基本設計/05の呼び出し規約）。
+ * 同じシードから同じ回を再現できるようにするためである（基本設計/01のゲームモジュールの呼び出し規約）。
  */
 function selectCase(contentId: string, random: () => number): Case {
   if (contentId !== RANDOM_CASE_ID) {

@@ -1,7 +1,7 @@
 // MIND MELDのGameModule実装（基本設計/15_MINDMELDゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 // 一致の判定は照合キーの文字列一致と、人の申告と異議だけで決まる。英語の意味を解釈しない（不変条件1、ADR-0034）。
 import {
   createRandom,

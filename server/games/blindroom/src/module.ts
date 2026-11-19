@@ -1,7 +1,7 @@
 // BLIND ROOMのGameModule実装（基本設計/12_BLINDROOMゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 import {
   ACTIONS,
   BOARD_SIZES,

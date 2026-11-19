@@ -1,7 +1,7 @@
 // SECRET TEAMSの通し検証（基本設計/17_SECRETTEAMSゲームモジュール.md のテスト観点「通しE2E」）。
 // 部屋作成から結果まで通ること、どの参加者の画面にも他人の単語と味方の所属が回答前に出ないこと、
 // 回答の上書きが効くこと、得点が画面の操作どおりに計算されることを確かめる。
-// 対応人数の両端（4人と8人）で通す（ADR-0033）。8人の実行時間と安定性は未検証である。
+// 対応人数の両端（4人と8人）で通す（ADR-0033）。8人の実行時間はローカルの実測（基本設計の「テスト観点」）。繰り返し実行での安定性は未検証である。
 import { expect, test } from "@playwright/test";
 import { clickReady, openSeat, screenShowsWord, submitAnswer, waitForStage, waitForTurn, type Seat } from "./support/secretteams";
 import { openTable, readStateMessages } from "./support/room";

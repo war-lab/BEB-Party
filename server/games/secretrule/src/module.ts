@@ -1,7 +1,7 @@
 // SECRET RULE ENGLISHのGameModule実装（基本設計/14_SECRETRULEゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 import {
   createRandom,
   shuffle,

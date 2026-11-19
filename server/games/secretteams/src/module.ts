@@ -1,7 +1,7 @@
 // SECRET TEAMSのGameModule実装（基本設計/17_SECRETTEAMSゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 // 判定は回答の allyIds とチームの照合、テーマのidの一致だけで決まる。英語の説明を解釈しない（不変条件1）。
 import {
   createRandom,
