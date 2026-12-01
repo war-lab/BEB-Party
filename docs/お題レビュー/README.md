@@ -9,6 +9,7 @@
 DON'T SAY ITの検証項目は、人物の知名度・禁止語の並び順・説明の成立性を機械で見ない（[基本設計/09](../基本設計/09_DONTSAYITゲームモジュール.md)の「機械で検査しないもの」）。
 BLIND ROOMは、アイコンの絵と英語名が同じものを指して見えるか、小さい表示で取り違えないかを機械で見ない（[基本設計/12](../基本設計/12_BLINDROOMゲームモジュール.md)）。
 ESCAPE CALLは、規則の英文がコードの作用と同じ意味に読めるかを機械で見ない（[基本設計/13](../基本設計/13_ESCAPECALLゲームモジュール.md)）。
+SECRET RULE ENGLISHは、規則の言い回しが判定関数と同じ条件を述べているか、検証用の文例集が卓の英文の代わりとして妥当かを機械で見ない（[基本設計/14](../基本設計/14_SECRETRULEゲームモジュール.md)）。
 
 この記録がないと、それらを誰が何を根拠に確認したかが残らない。
 
@@ -28,6 +29,15 @@ ESCAPE CALLは、規則の英文がコードの作用と同じ意味に読める
 | WHO WROTE THIS? | 日常 | 答えが一意に決まらない質問12件 | [daily.md](./daily.md) |
 | BLIND ROOM | 部屋のもの | 盤面に置くアイテム20件と言い回し17件 | [room.md](./room.md) |
 | ESCAPE CALL | 深夜の研究所 | 規則5種の言い回し15文と、質問と確認の言い回し11件 | [lab.md](./lab.md) |
+| ENGLISH RANKING | 持ち物と道具 | 限られた場面で何を選ぶかを並べる6セット | [gear.md](./gear.md) |
+| ENGLISH RANKING | 住まいと近所づきあい | どこに誰とどう住むかを並べる6セット | [home-life.md](./home-life.md) |
+| WHO WROTE THIS? | 思い出 | 子どもの頃と学生時代の経験を問う質問12件 | [memories.md](./memories.md) |
+| WHO WROTE THIS? | もしも | 仮定の質問12件 | [what-if.md](./what-if.md) |
+| BLIND ROOM | 公園 | 盤面に置くアイテム20件と新しい形状10種 | [park.md](./park.md) |
+| BLIND ROOM | 台所 | 盤面に置くアイテム20件と新しい形状10種 | [kitchen.md](./kitchen.md) |
+| ESCAPE CALL | 沈みかけた船 | 舞台と錠の名前。規則の言い回しは深夜の研究所と同じ | [ship.md](./ship.md) |
+| ESCAPE CALL | 雪に閉ざされた山小屋 | 舞台と錠の名前。規則の言い回しは深夜の研究所と同じ | [cabin.md](./cabin.md) |
+| SECRET RULE ENGLISH | はじめての規則 | 規則の候補10件と言い回し、検証用の文例集100件 | [basic.md](./basic.md) |
 
 ## 記録の書き方
 

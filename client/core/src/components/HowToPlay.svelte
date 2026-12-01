@@ -47,9 +47,14 @@
       guide = null;
       return;
     }
-    loader().then((module) => {
-      guide = module.default;
-    });
+    // 読み込めなければ遊び方は空のまま（共通の進め方は出る）。失敗を捨てない
+    loader()
+      .then((module) => {
+        guide = module.default;
+      })
+      .catch(() => {
+        guide = null;
+      });
   });
 
   const selectedTitle = $derived(catalog.find((game) => game.id === selectedGameId)?.title ?? "");
@@ -84,7 +89,7 @@
     <details>
       <summary><h2>はじめに</h2></summary>
       <ul>
-        <li>同じ部屋にいる5〜6人で遊ぶ。会話は声で行い、スマホは各自1台使う</li>
+        <li>同じ部屋にいる2〜8人で遊ぶ（人数はゲームごとに違う）。会話は声で行い、スマホは各自1台使う</li>
         <li>1人が「部屋を作る」を押し、残りは部屋コードかQRコードで参加する</li>
         <li>なまえと英語レベル（1〜5）は自己申告する。レベルは役の割り当てと英文の難度に使う</li>
         <li>画面はサーバが進める。自分で先へ進める操作は要らない</li>

@@ -1,7 +1,7 @@
 // WHO WROTE THIS?のGameModule実装（基本設計/11_WHOWROTETHISゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 import {
   createRandom,
   shuffle,
@@ -523,7 +523,9 @@ export const whoWroteThisModule: GameModule<
   title: "WHO WROTE THIS?",
   tagline: "英語で書いた1文を並べ、誰が書いたか当てる",
   icon: "✍️",
-  playerCount: [5, 6],
+  // 5〜8人（ADR-0033）。指名の候補が増えるほど当てずっぽうで当たりにくくなり、規則の骨格は変えない（11のロビーの記述子）
+  playerCount: [5, 8],
+  tags: ["solo"],
   contentLabelJa: "お題を選ぶ",
   settingsFields: [
     {
@@ -631,6 +633,38 @@ export const whoWroteThisModule: GameModule<
       default:
         return {};
     }
+  },
+
+  // ステージと lifecycle で場合分けしない。秘密情報を送るのは start と startNextRound の全員分と、
+  // submit の提出者1人分だけである。どれも現在の roundIndex の質問と開示順から作り、提出文は
+  // gameSecret.submissions に正規化済みで残る。roundIndex は次のラウンドへ進むまで動かないため、
+  // 開示中も終局後も、最後に送った値は現在の roundIndex から決まる（11の秘密情報）
+  rebuildSecret: ({ room, publicState, gameSecret, playerId }) => {
+    if (!isParticipant(room, playerId)) {
+      // 参加者でない人には遷移でも送っていないため、送らない
+      return undefined;
+    }
+    if (gameSecret === undefined) {
+      // 開始後は常に gameSecret がある。無ければ作り直せないため、共通コアに保存済みの値を送らせる
+      throw new Error("gameSecretが無いため秘密情報を作り直せない");
+    }
+    const roundIndex = publicState.roundIndex;
+    // hintEn は gameSecret に持たないため、再接続した時点のコンテンツから引く（ADR-0029）。
+    // パックが無ければ resolvePack が例外を投げる
+    const pack = resolvePack(publicState.packId);
+    const question = resolveQuestion(pack, gameSecret.questionIds[roundIndex]);
+    if (question === undefined) {
+      // undefined を返すと「送らない」になり、共通コアが保存済みの値へ戻せない。例外で退避させる
+      throw new Error(`ラウンド${roundIndex}の質問がパック${pack.id}に無いため秘密情報を作り直せない`);
+    }
+    return buildSecret(
+      room.players,
+      question,
+      roundIndex,
+      playerId,
+      gameSecret.submissions[roundIndex]?.[playerId],
+      (gameSecret.revealOrders[roundIndex] ?? []).indexOf(playerId),
+    );
   },
 
   validateContent,

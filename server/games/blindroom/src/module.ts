@@ -1,7 +1,7 @@
 // BLIND ROOMのGameModule実装（基本設計/12_BLINDROOMゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 import {
   ACTIONS,
   BOARD_SIZES,
@@ -192,6 +192,78 @@ function buildSecrets(
     secrets.set(player.id, listenerSecretOf(roundIndex, boards[player.id] ?? emptyBoard(cellCount)));
   }
   return secrets;
+}
+
+/**
+ * 秘密情報を作り直すときの、聞き手の盤面の出どころ（12の再接続での作り直し）。
+ *
+ * briefing / handoff / building では gameSecret.boards が最後に送った盤面と一致する。
+ * reveal と終局後は toReveal が gameSecret.boards を空へ戻すが、秘密情報は送り直さない。
+ * そのため手元に残る盤面は、そのラウンドの RoundRecord.boards に移した盤面である。
+ * 説明者の未接続で飛ばして終局した場合は、最後に送ったのが飛ばしたラウンドの handoff であり、盤面は空である。
+ */
+function boardsForRebuild(
+  stage: string | undefined,
+  publicState: BlindRoomPublic,
+  gameSecret: BlindRoomGameSecret,
+): Record<string, Board> {
+  switch (stage) {
+    case STAGES.briefing:
+    case STAGES.handoff:
+    case STAGES.building:
+      return gameSecret.boards;
+    case STAGES.reveal: {
+      const record = publicState.rounds.at(-1);
+      // 飛ばして終局した場合は、末尾の記録が現ラウンドより前のラウンドを指すか、記録が無い
+      if (record === undefined || record.roundIndex !== publicState.roundIndex) {
+        return {};
+      }
+      return Object.fromEntries(record.boards.map((board) => [board.playerId, board.cells]));
+    }
+    default:
+      throw new Error(`秘密情報を作り直せないステージ: ${String(stage)}`);
+  }
+}
+
+/**
+ * 再接続したプレイヤーへ送る秘密情報を作り直す（ADR-0029）。
+ *
+ * 遷移と同じ buildSecrets を通し、そのプレイヤーへ最後に送った値と一致させる。
+ * 説明者の hintEn は再接続した時点のパックから引く。
+ * パックかアイテムセットが見つからないときは例外を投げる。hintEn を空にして黙って劣化させるより、
+ * 共通コアに保存済みの値を送らせる方が説明者の画面が保たれる。
+ */
+function rebuildSecret(input: {
+  room: Room;
+  publicState: BlindRoomPublic;
+  gameSecret: BlindRoomGameSecret | undefined;
+  playerId: string;
+}): BlindRoomSecret | undefined {
+  const { room, publicState, gameSecret, playerId } = input;
+  if (gameSecret === undefined) {
+    throw new Error("gameSecretが無いため秘密情報を作り直せない");
+  }
+  if (!isParticipant(room, playerId)) {
+    return undefined;
+  }
+
+  const roundIndex = publicState.roundIndex;
+  const describerId = publicState.describerOrder[roundIndex];
+  const cellCount = cellCountOf(publicState.boardSizeId);
+  const sample = gameSecret.samples[roundIndex] ?? emptyBoard(cellCount);
+  const boards = boardsForRebuild(room.stage, publicState, gameSecret);
+
+  // アイテムセットを読むのは説明者の hintEn だけである。聞き手はコンテンツが消えても作り直せる
+  let set: ItemSet | undefined;
+  if (playerId === describerId) {
+    const itemSetId = gameSecret.itemSetIds[roundIndex] ?? "";
+    set = itemSetOf(resolvePack(publicState.packId), itemSetId);
+    if (set === undefined) {
+      throw new Error(`未登録のアイテムセットid: ${itemSetId}`);
+    }
+  }
+
+  return buildSecrets(room.players, set, sample, describerId, roundIndex, boards, cellCount).get(playerId);
 }
 
 // --- 得点 ---
@@ -500,8 +572,10 @@ export const blindRoomModule: GameModule<
   title: "BLIND ROOM",
   tagline: "見えない部屋の配置を英語で伝え、同じ形を作る",
   icon: "🧩",
-  // 3人から遊べる。2人は説明者と聞き手が1人ずつで、1周が2ラウンドしかない（12のロビーの記述子）
-  playerCount: [3, 6],
+  // 3人から遊べる。2人は説明者と聞き手が1人ずつで、1周が2ラウンドしかない（12のロビーの記述子）。
+  // 上限の8人は ADR-0033。聞き手が増えるだけで、見本・採点・レベル差の吸収は人数に依存しない
+  playerCount: [3, 8],
+  tags: ["solo"],
   contentLabelJa: "部屋を選ぶ",
   settingsFields: [
     {
@@ -626,6 +700,8 @@ export const blindRoomModule: GameModule<
         return {};
     }
   },
+
+  rebuildSecret,
 
   validateContent,
 };

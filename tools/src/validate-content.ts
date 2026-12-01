@@ -16,7 +16,23 @@ import {
   formatFinding as formatSceneFinding,
   validatePack as validateScenePack,
 } from "@beb/server-escapecall";
+import {
+  formatFinding as formatPromptFinding,
+  validatePack as validatePromptPack,
+} from "@beb/server-mindmeld";
 import { formatFinding as formatPackFinding, validatePack } from "@beb/server-ranking";
+import {
+  formatFinding as formatRuleFinding,
+  validatePack as validateRulePack,
+} from "@beb/server-secretrule";
+import {
+  formatFinding as formatThemeFinding,
+  validatePack as validateThemePack,
+} from "@beb/server-secretteams";
+import {
+  formatFinding as formatTwoHeadedFinding,
+  validateSet as validateTwoHeadedSet,
+} from "@beb/server-twoheaded";
 import {
   formatFinding as formatQuestionFinding,
   validatePack as validateQuestionPack,
@@ -44,8 +60,24 @@ const validators: GameValidator[] = [
     validate: (content) => toGameReport(validateScenePack(content), formatSceneFinding),
   },
   {
+    contentPath: "content/mindmeld",
+    validate: (content) => toGameReport(validatePromptPack(content), formatPromptFinding),
+  },
+  {
     contentPath: "content/ranking",
     validate: (content) => toGameReport(validatePack(content), formatPackFinding),
+  },
+  {
+    contentPath: "content/secretrule",
+    validate: (content) => toGameReport(validateRulePack(content), formatRuleFinding),
+  },
+  {
+    contentPath: "content/secretteams",
+    validate: (content) => toGameReport(validateThemePack(content), formatThemeFinding),
+  },
+  {
+    contentPath: "content/twoheaded",
+    validate: (content) => toGameReport(validateTwoHeadedSet(content), formatTwoHeadedFinding),
   },
   {
     contentPath: "content/whowrotethis",

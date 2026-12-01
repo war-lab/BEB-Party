@@ -31,6 +31,7 @@ export const stubGameModule: GameModule<StubPublicState, StubSecret, StubResult,
   contentLabelJa: "コンテンツを選ぶ",
   settingsFields: [],
   playerCount: [1, 8],
+  tags: ["solo"],
 
   listContents: () => [{ id: STUB_CONTENT_ID, title: "Stub Content" }],
 
@@ -79,6 +80,9 @@ export const stubGameModule: GameModule<StubPublicState, StubSecret, StubResult,
     }
     return { result: { outcome: "lose" } };
   },
+
+  // startが配った値をそのまま作り直す。再接続の既存テストが保存済みの値と同じものを受け取るようにするため
+  rebuildSecret: ({ playerId }) => ({ hint: `secret-for-${playerId}` }),
 
   validateContent: () => ({ valid: true }),
 };

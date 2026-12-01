@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Player, Room } from "@beb/shared-core";
 import {
   ACTIONS,
+  DEAL_SHAPES,
   DISCUSSION_SECONDS,
   ERROR_CODES,
   POINTS_PER_GOAL,
@@ -15,11 +16,17 @@ import {
 } from "@beb/shared-ranking";
 import { playersOf, validPack } from "./test-support/fixtures";
 
-// 本番のcontent/を読ませない。テストは固定のパックだけを見る
+// 本番のcontent/を読ませない。テストは固定のパックだけを見る。
+// short_pack は6枚時代の形（難度1・2が2枚ずつ）のセットであり、7人以上に配るカードが足りない
 vi.mock("./packs", async () => {
   const { validPack: pack } = await import("./test-support/fixtures");
   const { summarize } = await vi.importActual<typeof import("./packs")>("./packs");
-  const packs = [pack()];
+  const short = pack();
+  short.id = "short_pack";
+  for (const set of short.sets) {
+    set.goals = set.goals.slice(0, 6);
+  }
+  const packs = [pack(), short];
   return {
     PACKS: packs,
     findPack: (packId: string) => packs.find((entry) => entry.id === packId),
@@ -33,6 +40,14 @@ const PACK_ID = "fixture_pack";
 const SEED = 4242;
 
 let players: Player[];
+
+/** 人数ごとの参加者のレベル。同値を混ぜ、同じレベルの並びをseedで崩す経路も通す */
+const LEVELS_BY_COUNT: Record<number, number[]> = {
+  5: [1, 2, 3, 4, 5],
+  6: [1, 2, 3, 4, 5, 5],
+  7: [1, 1, 2, 3, 4, 5, 5],
+  8: [1, 2, 2, 3, 3, 4, 5, 5],
+};
 
 beforeEach(() => {
   players = playersOf([1, 2, 3, 4, 5, 5]);
@@ -158,13 +173,68 @@ describe("目標の割り当て", () => {
     expect(difficulties).toEqual([...difficulties].sort());
   });
 
-  it("5人のとき難度3が1枚落ちて5枚配られる", () => {
-    const five = playersOf([1, 2, 3, 4, 5]);
-    const started = startGame({ players: five });
-    const goals = started.gameSecret?.goalsByRound[0] ?? {};
-    expect(Object.keys(goals)).toHaveLength(5);
-    const difficulties = Object.values(goals).map((card) => card.difficulty).sort();
-    expect(difficulties).toEqual([1, 1, 2, 2, 3]);
+  // 人数ごとの手札の形どおりに、全員へ1枚ずつ配る（10の目標の割り当て）
+  it.each([
+    [5, [1, 1, 2, 2, 3]],
+    [6, [1, 1, 2, 2, 3, 3]],
+    [7, [1, 1, 1, 2, 2, 3, 3]],
+    [8, [1, 1, 1, 2, 2, 2, 3, 3]],
+  ])("%i人のとき難度 %j が全員に1枚ずつ配られる", (count, expected) => {
+    const members = playersOf(LEVELS_BY_COUNT[count]!);
+    const started = startGame({ players: members });
+    for (const round of started.gameSecret?.goalsByRound ?? []) {
+      expect(Object.keys(round).sort()).toEqual(members.map((player) => player.id).sort());
+      const difficulties = Object.values(round)
+        .map((card) => card.difficulty)
+        .sort();
+      expect(difficulties).toEqual(expected);
+    }
+  });
+
+  // 手札の形の表に無い人数で開始すると、割り当てが例外になる（表と playerCount の一致を固定する）
+  it("手札の形の表の人数が playerCount の範囲と一致する", () => {
+    const [min, max] = rankingModule.playerCount;
+    const expected = Array.from({ length: max - min + 1 }, (_, index) => String(min + index));
+    expect(Object.keys(DEAL_SHAPES).sort()).toEqual(expected.sort());
+  });
+
+  // カードが足りない参加者を黙って飛ばすと、目標の無い参加者が0点で並ぶ（10の目標の割り当て）
+  it("表に無い人数では例外を投げる", () => {
+    expect(() => startGame({ players: playersOf([1, 2, 3, 4]) })).toThrow(/目標を配れない人数/);
+    expect(() => startGame({ players: playersOf([1, 1, 2, 2, 3, 3, 4, 4, 5]) })).toThrow(/目標を配れない人数/);
+  });
+
+  it("手札の形を満たさないセットでは、黙って飛ばさず例外を投げる", () => {
+    const seven = playersOf(LEVELS_BY_COUNT[7]!);
+    expect(() =>
+      rankingModule.start({ players: seven, contentId: "short_pack", settings: {}, seed: SEED }),
+    ).toThrow(/カードが足りない/);
+  });
+
+  it("6枚時代の形のセットでも、5人と6人には配れる", () => {
+    for (const count of [5, 6]) {
+      const members = playersOf(LEVELS_BY_COUNT[count]!);
+      const started = rankingModule.start({ players: members, contentId: "short_pack", settings: {}, seed: SEED });
+      expect(Object.keys(started.gameSecret?.goalsByRound[0] ?? {})).toHaveLength(count);
+    }
+  });
+
+  // 5人では難度1・2・3から1枚ずつ配らないカードが出る。どれを配るかはseedで変わる
+  it("5人のとき、同じ難度の中で配るカードがseedによって変わる", () => {
+    const five = playersOf(LEVELS_BY_COUNT[5]!);
+    const dealt = new Set<string>();
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const started = startGame({ players: five, seed });
+      for (const round of started.gameSecret?.goalsByRound ?? []) {
+        dealt.add(
+          Object.values(round)
+            .map((card) => card.id)
+            .sort()
+            .join(","),
+        );
+      }
+    }
+    expect(dealt.size).toBeGreaterThan(1);
   });
 
   it("配る目標のidが重複しない", () => {
@@ -587,6 +657,74 @@ describe("3ラウンドの通し", () => {
   });
 });
 
+describe("人数ごとの開始から終局まで", () => {
+  // 申告する人数範囲の両端と、その間のすべての人数で通す（ADR-0026・ADR-0033のテストと動作確認）。
+  // ready・提案・承認の操作で進め、締切は議論の終わりにだけ使う（議論は締切でしか終わらない）
+  it.each([5, 6, 7, 8])("%i人で3ラウンドを操作で進め、結果に全員の目標と得点が載る", (count) => {
+    players = playersOf(LEVELS_BY_COUNT[count]!);
+    const started = startGame({ players });
+    const gameSecret = started.gameSecret;
+    let publicState = started.publicState;
+    let stage: string = started.stage;
+    let result: ReturnType<typeof rankingModule.onDeadline>["result"];
+    let lastSecrets: ReadonlyMap<string, unknown> | undefined;
+
+    function apply(transition: ReturnType<typeof rankingModule.onDeadline>): void {
+      expect(transition.reject).toBeUndefined();
+      publicState = transition.publicState ?? publicState;
+      stage = transition.stage ?? stage;
+      result = transition.result ?? result;
+      lastSecrets = transition.secrets ?? lastSecrets;
+    }
+
+    function act(playerId: string, action: string, payload: unknown = {}): void {
+      apply(
+        rankingModule.handleAction({ room: roomOf(publicState, stage), publicState, gameSecret, playerId, action, payload }),
+      );
+    }
+
+    function actAll(action: string): void {
+      for (const player of players) {
+        act(player.id, action);
+      }
+    }
+
+    const everyone = players.map((player) => player.id).sort();
+
+    // 開始時に全員へ自分の目標が届く
+    expect([...started.secrets.keys()].sort()).toEqual(everyone);
+
+    for (let round = 0; round < ROUNDS; round += 1) {
+      expect(stage).toBe(STAGES.briefing);
+      actAll(ACTIONS.ready);
+      expect(stage).toBe(STAGES.discussion);
+      apply(rankingModule.onDeadline({ room: roomOf(publicState, stage), publicState, gameSecret }));
+      expect(stage).toBe(STAGES.confirming);
+
+      // 定義順を逆にした並びをホストが提案し、全員が承認する
+      act(players[0]!.id, ACTIONS.proposeRanking, { ranking: publicState.items.map((item) => item.id).reverse() });
+      actAll(ACTIONS.approveRanking);
+      expect(stage).toBe(STAGES.reveal);
+      expect(publicState.rounds).toHaveLength(round + 1);
+      expect(publicState.rounds[round]?.goals.map((goal) => goal.playerId).sort()).toEqual(everyone);
+
+      if (round < ROUNDS - 1) {
+        lastSecrets = undefined;
+        actAll(ACTIONS.ready);
+        expect(publicState.roundIndex).toBe(round + 1);
+        // 次のラウンドの目標が全員へ送り直される。
+        // lastSecrets はクロージャ内で代入されるため、直前の undefined 代入による型の絞り込みを外して読む
+        const resent = lastSecrets as ReadonlyMap<string, unknown> | undefined;
+        expect([...(resent?.keys() ?? [])].sort()).toEqual(everyone);
+      }
+    }
+
+    expect(result).toBeDefined();
+    expect(result?.rounds).toHaveLength(ROUNDS);
+    expect(result?.scores.map((entry) => entry.playerId).sort()).toEqual(everyone);
+  });
+});
+
 describe("validateSettings", () => {
   it("記述子のminとmaxが受理範囲と一致する", () => {
     const field = rankingModule.settingsFields[0];
@@ -623,5 +761,233 @@ describe("listContents", () => {
       expect(serialized).not.toContain(item.en);
     }
     expect(serialized).not.toContain("question");
+  });
+});
+
+describe("rebuildSecret", () => {
+  // 再接続した人の手元の目標カードが、作り直しに切り替えた後に消えたり別ラウンドの値に変わったりする退行を防ぐ。
+  // 共通コアと同じく、遷移が返した secrets を playerId ごとに上書きで溜め、各遷移の直後に全員分を突き合わせる
+
+  /** 共通コアの保存と再接続を模した進行役。遷移を当てるたびに全員分の作り直しを検査する */
+  function harness(input: { players?: Player[]; disconnected?: string[]; seed?: number } = {}) {
+    const members = input.players ?? players;
+    const started = startGame({ players: members, seed: input.seed });
+    let publicState = started.publicState;
+    let gameSecret = started.gameSecret;
+    let stage = started.stage;
+    let lifecycle: Room["lifecycle"] = "playing";
+    const saved = new Map<string, unknown>();
+
+    function room(): Room {
+      return { ...roomOf(publicState, stage, { players: members, disconnected: input.disconnected }), lifecycle };
+    }
+
+    function expectRebuiltMatchesSaved(): void {
+      for (const player of members) {
+        const rebuilt = rankingModule.rebuildSecret?.({
+          room: room(),
+          publicState,
+          gameSecret,
+          playerId: player.id,
+        });
+        expect(rebuilt, `${stage}/${lifecycle}/round${publicState.roundIndex}/${player.id}`).toEqual(
+          saved.get(player.id),
+        );
+      }
+    }
+
+    function apply(transition: ReturnType<typeof rankingModule.onDeadline>): typeof transition {
+      if (transition.reject === undefined) {
+        publicState = transition.publicState ?? publicState;
+        stage = transition.stage ?? stage;
+        gameSecret = transition.gameSecret ?? gameSecret;
+        for (const [playerId, secret] of transition.secrets ?? []) {
+          saved.set(playerId, secret);
+        }
+        if (transition.result !== undefined) {
+          lifecycle = "finished";
+        }
+      }
+      expectRebuiltMatchesSaved();
+      return transition;
+    }
+
+    function act(playerId: string, action: string, payload: unknown = {}) {
+      return apply(
+        rankingModule.handleAction({ room: room(), publicState, gameSecret, playerId, action, payload }),
+      );
+    }
+
+    for (const [playerId, secret] of started.secrets) {
+      saved.set(playerId, secret);
+    }
+    expectRebuiltMatchesSaved();
+
+    return {
+      act,
+      deadline: () => apply(rankingModule.onDeadline({ room: room(), publicState, gameSecret })),
+      /** 接続中の全員が順に action を送る */
+      actAll: (action: string) => {
+        for (const player of members) {
+          if (!input.disconnected?.includes(player.id)) {
+            act(player.id, action);
+          }
+        }
+      },
+      /** gameSecret を差し替える。startNextRound の到達しない分岐を通すためだけに使う */
+      replaceGameSecret: (next: typeof gameSecret) => {
+        gameSecret = next;
+      },
+      get stage() {
+        return stage;
+      },
+      get lifecycle() {
+        return lifecycle;
+      },
+      get roundIndex() {
+        return publicState.roundIndex;
+      },
+      get saved() {
+        return saved;
+      },
+    };
+  }
+
+  const host = () => players[0]!.id;
+  const RANKING = ["b", "a", "c", "d", "e"];
+
+  it("readyと承認で全ラウンドを進め、終局後まで最後に送った値と一致する", () => {
+    const h = harness();
+    for (let round = 0; round < ROUNDS; round += 1) {
+      expect(h.stage).toBe(STAGES.briefing);
+      h.actAll(ACTIONS.ready);
+      expect(h.stage).toBe(STAGES.discussion);
+      h.deadline();
+      expect(h.stage).toBe(STAGES.confirming);
+      h.act(host(), ACTIONS.proposeRanking, { ranking: RANKING });
+      h.actAll(ACTIONS.approveRanking);
+      expect(h.stage).toBe(STAGES.reveal);
+      if (round < ROUNDS - 1) {
+        h.actAll(ACTIONS.ready);
+        expect(h.roundIndex).toBe(round + 1);
+      }
+    }
+    expect(h.lifecycle).toBe("finished");
+    // 終局後も最終ラウンドの目標を返す
+    const last = h.saved.get(host()) as RankingSecret;
+    expect(last.roundIndex).toBe(ROUNDS - 1);
+  });
+
+  it("締切だけで全ラウンドを進め、提案が無い確定を通っても一致する", () => {
+    const h = harness();
+    for (let round = 0; round < ROUNDS; round += 1) {
+      h.deadline(); // briefing -> discussion
+      h.deadline(); // discussion -> confirming
+      h.deadline(); // confirming -> reveal（提案なし）
+      if (round < ROUNDS - 1) {
+        h.deadline(); // reveal -> 次のbriefing
+      }
+    }
+    expect(h.lifecycle).toBe("finished");
+  });
+
+  it("締切で提案ありの確定を通し、拒否された操作の後も一致する", () => {
+    const h = harness();
+    // briefing での承認や confirming 以外の提案は拒否され、状態も秘密情報も変わらない
+    h.act(host(), ACTIONS.approveRanking);
+    h.act(host(), ACTIONS.proposeRanking, { ranking: RANKING });
+    h.act(host(), ACTIONS.ready);
+    h.deadline(); // briefing -> discussion（未readyを既読扱い）
+    h.deadline();
+    h.act(players[1]!.id, ACTIONS.proposeRanking, { ranking: RANKING }); // ホスト以外は拒否
+    h.act(host(), ACTIONS.proposeRanking, { ranking: RANKING });
+    h.act(players[1]!.id, ACTIONS.approveRanking); // 全員揃わず遷移しない
+    h.deadline(); // 提案で確定
+    expect(h.stage).toBe(STAGES.reveal);
+    h.act(host(), ACTIONS.ready); // 揃わず留まる
+    h.deadline();
+    expect(h.stage).toBe(STAGES.briefing);
+    expect(h.roundIndex).toBe(1);
+  });
+
+  it("未接続者を待たずに進んでも、未接続者の作り直しが最後に送った値と一致する", () => {
+    const h = harness({ disconnected: [players[5]!.id] });
+    for (let round = 0; round < ROUNDS; round += 1) {
+      h.actAll(ACTIONS.ready);
+      h.deadline();
+      h.act(host(), ACTIONS.proposeRanking, { ranking: RANKING });
+      h.actAll(ACTIONS.approveRanking);
+      if (round < ROUNDS - 1) {
+        h.actAll(ACTIONS.ready);
+      }
+    }
+    expect(h.lifecycle).toBe("finished");
+    expect((h.saved.get(players[5]!.id) as RankingSecret).roundIndex).toBe(ROUNDS - 1);
+  });
+
+  it.each([5, 7, 8])("%i人でも全ラウンドで一致する", (count) => {
+    players = playersOf(LEVELS_BY_COUNT[count]!);
+    const h = harness({ players });
+    for (let round = 0; round < ROUNDS; round += 1) {
+      h.actAll(ACTIONS.ready);
+      h.deadline();
+      h.deadline();
+      if (round < ROUNDS - 1) {
+        h.actAll(ACTIONS.ready);
+      }
+    }
+    expect(h.lifecycle).toBe("finished");
+  });
+
+  it("次のセットが引けず開示に留まる分岐でも、前のラウンドの値と一致する", () => {
+    const h = harness();
+    h.deadline();
+    h.deadline();
+    h.deadline();
+    expect(h.stage).toBe(STAGES.reveal);
+    // setIds を1件に縮めて startNextRound の到達しない分岐（{} を返す）を通す
+    const started = startGame();
+    h.replaceGameSecret({ ...started.gameSecret!, setIds: started.gameSecret!.setIds.slice(0, 1) });
+    h.deadline();
+    expect(h.stage).toBe(STAGES.reveal);
+    expect(h.roundIndex).toBe(0);
+  });
+
+  it("目標カードの無いプレイヤーには送らない", () => {
+    const started = startGame();
+    const goals = { ...started.gameSecret!.goalsByRound[0]! };
+    delete goals[players[0]!.id];
+    const rebuilt = rankingModule.rebuildSecret?.({
+      room: roomOf(started.publicState, STAGES.briefing),
+      publicState: started.publicState,
+      gameSecret: { ...started.gameSecret!, goalsByRound: [goals] },
+      playerId: players[0]!.id,
+    });
+    expect(rebuilt).toBeUndefined();
+  });
+
+  it("gameSecretが無いときは例外を投げ、共通コアに保存済みの値を送らせる", () => {
+    const started = startGame();
+    expect(() =>
+      rankingModule.rebuildSecret?.({
+        room: roomOf(started.publicState, STAGES.briefing),
+        publicState: started.publicState,
+        gameSecret: undefined,
+        playerId: players[0]!.id,
+      }),
+    ).toThrow();
+  });
+
+  it("現在のラウンドの目標が無いときは例外を投げる", () => {
+    const started = startGame();
+    const publicState: RankingPublic = { ...started.publicState, roundIndex: ROUNDS };
+    expect(() =>
+      rankingModule.rebuildSecret?.({
+        room: roomOf(publicState, STAGES.briefing),
+        publicState,
+        gameSecret: started.gameSecret,
+        playerId: players[0]!.id,
+      }),
+    ).toThrow();
   });
 });

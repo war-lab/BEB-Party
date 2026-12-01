@@ -208,6 +208,8 @@
 
 <style>
   .explaining {
+    /* 重ね合わせの範囲を作る。作らないと z-index:-1 の帯が親の背景の裏へ回って見えない（2026-11-19のレビュー） */
+    isolation: isolate;
     position: relative;
     min-height: 100vh;
     background: linear-gradient(180deg, #101838, var(--ground));
@@ -287,7 +289,8 @@
     font-family: var(--font-body);
     font-size: 1rem;
     font-weight: 700;
-    opacity: 0.75;
+    /* 帯の上でも読めるよう、薄くしすぎない */
+    opacity: 0.9;
     margin: 0 0 0.8rem;
     word-break: break-word;
   }
@@ -368,10 +371,18 @@
     bottom: 0;
     z-index: 20;
     background: var(--ground-2);
-    border-top: 4px solid var(--yellow);
+    /* 片側だけの色の帯は使わない（ビジュアルデザイン.md）。輪郭は全周に回す */
+    border: var(--outline-width) solid var(--outline-neutral);
+    border-bottom: 0;
     border-radius: var(--radius-card) var(--radius-card) 0 0;
     padding: 0.9rem 0.9rem calc(0.9rem + var(--footer-clearance));
     box-shadow: var(--shadow-hard);
+    /* 8人では回答者が6人になり、低い画面では「閉じる」が画面外へ出る。シートの中だけをスクロールさせる（基本設計/09） */
+    /* dvh を解釈しない古いブラウザは vh の宣言に落ちる */
+    max-height: 85vh;
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .sheet-title {
     margin: 0 0 0.6rem;

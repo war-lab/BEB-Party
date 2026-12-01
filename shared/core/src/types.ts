@@ -1,5 +1,6 @@
 // 共通コアの状態モデル。ゲーム固有の語彙を含まない（不変条件4、ADR-0009）
 // 出典: 設計.md ランタイムデータモデル、基本設計/05_ゲームモジュール.md 状態モデル
+import type { GameTag } from "./game-tags";
 import type { PlayerIconId } from "./player-icon";
 
 export type Level = 1 | 2 | 3 | 4 | 5;
@@ -14,6 +15,14 @@ export interface Player {
   connected: boolean;
   isHost: boolean;
 }
+
+/**
+ * 同じペア（チーム）に入れる2人の組。要素は playerId。
+ *
+ * 裏画面で主催者が指定し、参加者には伏せる。`state` に載せない（ADR-0035）。
+ * playerId は対象の指定であって認証情報ではない。
+ */
+export type PinnedPair = [string, string];
 
 // 部屋単位の通算スコアに相当するフィールドは持たない（ADR-0011）
 export interface Room {
@@ -76,10 +85,14 @@ export interface GameSummary {
   /** 選択画面のアイコン（絵文字） */
   icon: string;
   playerCount: [number, number];
+  /** 遊び方の形のタグ。表示の順に並べてある（基本設計/05） */
+  tags: GameTag[];
   /** コンテンツ選択の見出し（例: 事件を選ぶ / お題を選ぶ） */
   contentLabelJa: string;
   /** ロビーで変更できる設定。空配列なら設定の入力を出さない */
   settingsFields: SettingField[];
+  /** ペアの指定を使うか。裏画面が「選択中のゲームで指定が使われるか」を出すために使う（ADR-0035） */
+  acceptsPinnedPairs: boolean;
   contents: ContentSummary[];
 }
 

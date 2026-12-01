@@ -1,7 +1,7 @@
 // ENGLISH RANKINGのGameModule実装（基本設計/10_ENGLISHRANKINGゲームモジュール.md）。
 //
 // handleAction と onDeadline は純粋関数として書く。storage・WebSocket・時刻取得・Math.random に触らない。
-// 乱数は共通コアが注入する seed からのみ作る（基本設計/05の呼び出し規約）。
+// 乱数は共通コアが注入する seed からのみ作る（基本設計/01のゲームモジュールの呼び出し規約）。
 import {
   createRandom,
   shuffle,
@@ -23,6 +23,8 @@ import {
   STAGES,
   STAGE_DEADLINE_SECONDS,
   achieves,
+  countByDifficulty,
+  dealShapeFor,
   hintCountFor,
   isFinalRound,
   type GoalCard,
@@ -52,7 +54,7 @@ export interface RankingGameSecret {
    * ラウンドごとの playerId -> 目標カード。
    *
    * 全ラウンド分を start で決める。handleAction と onDeadline にはシードが渡らないため、
-   * ラウンドが進むたびに抽選する形は取れない（基本設計/05の呼び出し規約）。
+   * ラウンドが進むたびに抽選する形は取れない（基本設計/01のゲームモジュールの呼び出し規約）。
    */
   goalsByRound: Record<string, GoalCard>[];
 }
@@ -119,31 +121,39 @@ function levelOf(players: readonly Player[], playerId: string): Level {
  * 1ラウンド分の目標を配る。
  *
  * 参加者をレベルの昇順、カードを難度の昇順に並べて対応させる（10のレベル差の吸収）。
- * 絶対的な割り当てにしないのは、6枚のカードで参加者のレベル分布を選べないためである。
+ * 絶対的な割り当てにしないのは、8枚のカードで参加者のレベル分布を選べないためである。
  *
- * 人数がカードより少ないときは、難度の高いカードから落とす。
- * 難度構成を 1,1,2,2,3,3 に固定しているため、5人なら難度3が1枚落ちる（10の検証6）。
+ * 配る難度の構成は人数ごとの手札の形（DEAL_SHAPES）で決め、同じ難度の中でどのカードを配るかはseedで選ぶ
+ * （10の目標の割り当て）。人数が表に無い場合とカードが手札の形に足りない場合は例外を投げる。
+ * 黙って飛ばすと、目標の無い参加者が0点で並び、ゲームが成立していないことに誰も気づかない。
  */
 function assignGoals(set: RankingSet, players: readonly Player[], random: () => number): Record<string, GoalCard> {
+  const shape = dealShapeFor(players.length);
+  if (shape === undefined) {
+    // 共通コアが開始時に playerCount で人数を検証するため、通常は到達しない
+    throw new Error(`目標を配れない人数: ${players.length}人（セット ${set.id}）`);
+  }
+
   // 同じレベルの2人が毎回同じ難度にならないよう、先にシャッフルしてから安定ソートする
   const ordered = shuffle([...players], random).sort((a, b) => a.level - b.level);
 
-  const cards = [...set.goals].sort((a, b) => a.difficulty - b.difficulty);
-  while (cards.length > ordered.length) {
-    // 最も難度の高い群からseedで1枚落とす
-    const hardest = cards[cards.length - 1]?.difficulty;
-    const candidates = cards.filter((card) => card.difficulty === hardest);
-    const victim = candidates[Math.floor(random() * candidates.length)];
-    const index = cards.findIndex((card) => card.id === victim?.id);
-    cards.splice(index === -1 ? cards.length - 1 : index, 1);
+  const needed = countByDifficulty(shape);
+  const cards: GoalCard[] = [];
+  for (const difficulty of [1, 2, 3] as const) {
+    const candidates = set.goals.filter((card) => card.difficulty === difficulty);
+    if (candidates.length < needed[difficulty]) {
+      // 検証5・6で8枚と難度構成を保証するため、通常は到達しない
+      throw new Error(
+        `セット ${set.id} の難度${difficulty}のカードが足りない: ${needed[difficulty]}枚必要、${candidates.length}枚`,
+      );
+    }
+    cards.push(...shuffle(candidates, random).slice(0, needed[difficulty]));
   }
 
   const goals: Record<string, GoalCard> = {};
   for (const [index, player] of ordered.entries()) {
-    const card = cards[index];
-    if (card !== undefined) {
-      goals[player.id] = card;
-    }
+    // cards は手札の形と同じ枚数（= 人数）であり、難度の昇順に並んでいる
+    goals[player.id] = cards[index] as GoalCard;
   }
   return goals;
 }
@@ -395,7 +405,8 @@ export const rankingModule: GameModule<RankingPublic, RankingSecret, RankingResu
   title: "ENGLISH RANKING",
   tagline: "秘密の目標を抱えて、英語で順位を決める",
   icon: "🏆",
-  playerCount: [5, 6],
+  playerCount: [5, 8],
+  tags: ["solo"],
   contentLabelJa: "お題を選ぶ",
   settingsFields: [
     {
@@ -496,6 +507,23 @@ export const rankingModule: GameModule<RankingPublic, RankingSecret, RankingResu
       default:
         return {};
     }
+  },
+
+  // ステージと lifecycle で場合分けしない。秘密情報を送るのは start と startNextRound だけで、
+  // どちらも roundIndex を進めた直後に全員分を送る。以後は次のラウンドへ進むまで roundIndex が動かないため、
+  // 開示中も終局後も、最後に送った値は現在の roundIndex の目標から決まる（10の再接続時の作り直し）
+  rebuildSecret: ({ room, publicState, gameSecret, playerId }) => {
+    if (gameSecret === undefined) {
+      // 開始後は常に gameSecret がある。無ければ作り直せないため、共通コアに保存済みの値を送らせる
+      throw new Error("gameSecretが無いため秘密情報を作り直せない");
+    }
+    const goals = gameSecret.goalsByRound[publicState.roundIndex];
+    if (goals === undefined) {
+      // goalsByRound は setIds と同じ長さで作り、roundIndex はその範囲でしか進まないため到達しない
+      throw new Error(`ラウンド${publicState.roundIndex}の目標が無いため秘密情報を作り直せない`);
+    }
+    // 目標カードの無いプレイヤーには遷移でも送っていないため、undefined を返して送らない
+    return buildSecrets(room.players, goals, publicState.roundIndex).get(playerId);
   },
 
   validateContent,
